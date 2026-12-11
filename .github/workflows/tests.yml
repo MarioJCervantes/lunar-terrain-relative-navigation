@@ -1,0 +1,19 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  cpp:
+    name: C++ build and checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install CMake and Eigen
+        run: sudo apt-get update && sudo apt-get install -y cmake libeigen3-dev
+      - name: Build
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j2
+      - name: Run the checks
+        run: ctest --test-dir build --output-on-failure
