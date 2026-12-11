@@ -47,36 +47,48 @@ Powered descent from 6 km altitude and 14 km uprange to 60 m above the landing s
 
 **State and propagation.** Position, velocity and accelerometer bias in the landing-site frame:
 
-$$\mathbf{x} = \begin{bmatrix}\mathbf{r} & \mathbf{v} & \mathbf{b}\end{bmatrix}^\top \in \mathbb{R}^9,\qquad
-\dot{\mathbf{r}} = \mathbf{v},\quad \dot{\mathbf{v}} = \tilde{\mathbf{f}} - \mathbf{b} + \mathbf{g} - \mathbf{w}_a,\quad \dot{\mathbf{b}} = \mathbf{w}_b$$
+```math
+\mathbf{x} = \begin{bmatrix}\mathbf{r} & \mathbf{v} & \mathbf{b}\end{bmatrix}^\top \in \mathbb{R}^9,\qquad
+\dot{\mathbf{r}} = \mathbf{v},\quad \dot{\mathbf{v}} = \tilde{\mathbf{f}} - \mathbf{b} + \mathbf{g} - \mathbf{w}_a,\quad \dot{\mathbf{b}} = \mathbf{w}_b
+```
 
-where $\tilde{\mathbf{f}}$ is the measured specific force and $\mathbf{g} = (0, 0, -1.62)\ \mathrm{m/s^2}$. The covariance is propagated at 100 Hz with the discrete transition matrix and process noise of this model.
+where $`\tilde{\mathbf{f}}`$ is the measured specific force and $`\mathbf{g} = (0, 0, -1.62)\ \mathrm{m/s^2}`$. The covariance is propagated at 100 Hz with the discrete transition matrix and process noise of this model.
 
-**Laser altimeter.** It measures the height above the terrain directly below, $z_a = r_z - h(r_x, r_y) + \nu_a$, with $h$ the onboard elevation model. It updates altitude only. The horizontal uncertainty seen through the local slope is added to its variance instead of being used to update $x$ and $y$:
+**Laser altimeter.** It measures the height above the terrain directly below, $`z_a = r_z - h(r_x, r_y) + \nu_a`$, with $`h`$ the onboard elevation model. It updates altitude only. The horizontal uncertainty seen through the local slope is added to its variance instead of being used to update $`x`$ and $`y`$:
 
-$$R_a = \sigma_{alt}^2 + \sigma_{dem}^2 + \kappa\, \nabla h^\top \mathbf{P}_{xy}\, \nabla h, \qquad \kappa = \tau / \Delta t$$
+```math
+R_a = \sigma_{alt}^2 + \sigma_{dem}^2 + \kappa\, \nabla h^\top \mathbf{P}_{xy}\, \nabla h, \qquad \kappa = \tau / \Delta t
+```
 
-With hundreds of metres of horizontal error, terrain correlation from a single altimeter is multimodal and an EKF that uses the slope diverges. The factor $\kappa$ accounts for consecutive readings sharing the same slope error ($\tau = 60$ s).
+With hundreds of metres of horizontal error, terrain correlation from a single altimeter is multimodal and an EKF that uses the slope diverges. The factor $`\kappa`$ accounts for consecutive readings sharing the same slope error ($`\tau = 60`$ s).
 
-**Crater bearings.** A nadir camera sees crater $i$, catalogued at $\mathbf{c}_i$, at normalized image coordinates
+**Crater bearings.** A nadir camera sees crater $`i`$, catalogued at $`\mathbf{c}_i`$, at normalized image coordinates
 
-$$u_i = \frac{c_{i,x} - r_x}{d_i},\qquad v_i = \frac{c_{i,y} - r_y}{d_i},\qquad d_i = r_z - c_{i,z}$$
+```math
+u_i = \frac{c_{i,x} - r_x}{d_i},\qquad v_i = \frac{c_{i,y} - r_y}{d_i},\qquad d_i = r_z - c_{i,z}
+```
 
-$$\mathbf{H}_i = \begin{bmatrix} -1/d_i & 0 & -u_i/d_i & \mathbf{0}_{1\times6} \\ 0 & -1/d_i & -v_i/d_i & \mathbf{0}_{1\times6}\end{bmatrix}$$
+```math
+\mathbf{H}_i = \begin{bmatrix} -1/d_i & 0 & -u_i/d_i & \mathbf{0}_{1\times6} \\ 0 & -1/d_i & -v_i/d_i & \mathbf{0}_{1\times6}\end{bmatrix}
+```
 
-All craters of one image are processed in a single update. The measurement covariance has three parts: centroid noise, the catalog error seen at range $d_i$, and the attitude error, which is common to every crater in the image and therefore fully correlated:
+All craters of one image are processed in a single update. The measurement covariance has three parts: centroid noise, the catalog error seen at range $`d_i`$, and the attitude error, which is common to every crater in the image and therefore fully correlated:
 
-$$\mathbf{R} = \mathrm{diag}\!\left(\sigma_{px}^2 + (1+n_i)\,\frac{(\lambda\,\sigma_{map})^2}{d_i^2}\right) + \sigma_{att}^2\,\mathbf{1}\mathbf{1}^\top \ \text{(per image axis)}$$
+```math
+\mathbf{R} = \mathrm{diag}\!\left(\sigma_{px}^2 + (1+n_i)\,\frac{(\lambda\,\sigma_{map})^2}{d_i^2}\right) + \sigma_{att}^2\,\mathbf{1}\mathbf{1}^\top \ \text{(per image axis)}
+```
 
-A crater's catalog error is the same every time it is seen, so repeated views are not independent. The filter prefers craters it has used least, scales the catalog term by the number of previous uses $n_i$, and inflates it by $\lambda = 1.5$, the value that brings the NEES into its band. Updates use the Joseph form.
+A crater's catalog error is the same every time it is seen, so repeated views are not independent. The filter prefers craters it has used least, scales the catalog term by the number of previous uses $`n_i`$, and inflates it by $`\lambda = 1.5`$, the value that brings the NEES into its band. Updates use the Joseph form.
 
 **Guidance.** Zero-effort-miss / zero-effort-velocity guidance, evaluated at 10 Hz on the estimated state, so navigation error becomes landing error:
 
-$$\mathbf{a}_{cmd} = \frac{6\,\mathbf{ZEM}}{t_{go}^2} - \frac{2\,\mathbf{ZEV}}{t_{go}},\quad
+```math
+\mathbf{a}_{cmd} = \frac{6\,\mathbf{ZEM}}{t_{go}^2} - \frac{2\,\mathbf{ZEV}}{t_{go}},\quad
 \mathbf{ZEM} = \mathbf{r}_f - \left(\hat{\mathbf{r}} + \hat{\mathbf{v}}\,t_{go} + \tfrac12 \mathbf{g}\,t_{go}^2\right),\quad
-\mathbf{ZEV} = \mathbf{v}_f - \left(\hat{\mathbf{v}} + \mathbf{g}\,t_{go}\right)$$
+\mathbf{ZEV} = \mathbf{v}_f - \left(\hat{\mathbf{v}} + \mathbf{g}\,t_{go}\right)
+```
 
-**Consistency.** $\epsilon_k = \mathbf{e}_k^\top \mathbf{P}_k^{-1}\mathbf{e}_k$ with $\mathbf{e} = \mathbf{x} - \hat{\mathbf{x}}$, averaged over the runs and compared with the $\chi^2_{9N}/N$ 95 % interval.
+**Consistency.** $`\epsilon_k = \mathbf{e}_k^\top \mathbf{P}_k^{-1}\mathbf{e}_k`$ with $`\mathbf{e} = \mathbf{x} - \hat{\mathbf{x}}`$, averaged over the runs and compared with the $`\chi^2_{9N}/N`$ 95 % interval.
 
 ## Assumptions and limits
 
@@ -90,7 +102,7 @@ $$\mathbf{a}_{cmd} = \frac{6\,\mathbf{ZEM}}{t_{go}^2} - \frac{2\,\mathbf{ZEV}}{t
 
 ```bash
 cmake -S . -B build && cmake --build build -j
-./build/test_trn                    # 7 checks: Jacobians, guidance, noise-free run, consistency, landing error
+./build/test_trn                    # 7 checks
 ./build/monte_carlo 500 results     # under a minute on a laptop
 pip install numpy matplotlib pillow
 python3 tools/plots.py results      # figures in docs/
